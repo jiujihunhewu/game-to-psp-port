@@ -1,0 +1,28 @@
+# PSP port Makefile template (pspdev / pspsdk).
+# Build: export PATH=/pspdev/bin:$PATH && cd psp && make
+# Output: EBOOT.PBP (PARAM.SFO + ICON0.PNG + PIC1.PNG + DATA.PSP)
+TARGET = __TARGET__
+OBJS = $(patsubst src/%.c,src/%.o,$(wildcard src/*.c)) \
+       $(patsubst src/%.S,src/%.o,$(wildcard src/*.S))
+INCDIR = include
+CFLAGS = -O2 -G0 -Wall -Wno-unused-function -Wno-unused-variable -D_PSP_FW_VERSION=600 -Iinclude -I.
+# -lpspuser (NOT -lpspkernel): a user-mode EBOOT must not import *ForKernel
+# libraries; Adrenaline v8.1.0 rejects those with 0x8002013C.
+# -lc MUST be first (psp-gcc 15 link order).
+LIBS = -lc -lpspmp3 -lpspaudio -lpspctrl -lpspdisplay -lpsppower -lpsprtc -lpspuser -lm
+EXTRA_TARGETS = EBOOT.PBP
+PSP_EBOOT_TITLE = __TITLE__
+PSP_EBOOT_ICON = ICON0.PNG
+PSP_EBOOT_PIC1 = PIC1.PNG
+PSPSDK = /pspdev/psp/sdk
+include $(PSPSDK)/lib/build.mak
+
+# psp-fixup-imports is unreliable with -lpspuser (it assumes each library's
+# stubs are contiguous in .sceStub.text; libpspuser.a stubs arrive in two
+# batches, so the official tool writes a broken .lib.stub / NID table).
+# NO_FIXUP_IMPORTS=1 disables it; tools/fixup_imports.py rebuilds the table.
+NO_FIXUP_IMPORTS = 1
+PYTHON = __PYTHON__
+$(TARGET).elf: $(OBJS)
+	$(LINK.c) $^ $(LIBS) -o $@
+	$(PYTHON) tools/fixup_imports.py $@
